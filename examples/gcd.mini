@@ -1,0 +1,11 @@
+# Greatest common divisor of two numbers (Euclid's algorithm).
+print "First number:"
+read a
+print "Second number:"
+read b
+while b != 0 do
+    r = a % b
+    a = b
+    b = r
+end
+print "GCD =", a

@@ -1,0 +1,521 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>minic playground</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    --bg: #0f1218; --panel: #161b24; --panel-2: #1c2230; --line: #262e3d; --text: #dde3ee;
+    --muted: #7d8799; --accent: #e8743b; --accent-2: #ff9a5c; --ok: #4cc38a; --err: #f06565;
+    --hot: rgba(232, 116, 59, .16); --reg: #7cc4ff; --op: #f3c969; --num: #b99cff; --str: #8fd48a;
+    --label: #ff9a5c; --dir: #d58cff; --comment: #627089;
+    --mono: "JetBrains Mono", "Cascadia Code", Consolas, "SF Mono", Menlo, monospace;
+    --kw: #ff7ab2; --shadow: 0 1px 2px rgba(0,0,0,.35); --sel: rgba(124,196,255,.28);
+    color-scheme: dark;
+  }
+  :root[data-theme="light"] {
+    --bg: #eef1f6; --panel: #ffffff; --panel-2: #f3f5f9; --line: #dbe0ea; --text: #1f2633;
+    --muted: #6b7587; --accent: #d9560f; --accent-2: #f0722a; --ok: #1a8f5a; --err: #d23b3b;
+    --hot: rgba(217, 86, 15, .12); --reg: #0b6fb8; --op: #a86a00; --num: #7a4fd6; --str: #2e8a3a;
+    --label: #c2500f; --dir: #a43fc9; --comment: #8a94a7; --kw: #c2185b;
+    --shadow: 0 1px 3px rgba(20,30,50,.10); --sel: rgba(11,111,184,.20);
+    color-scheme: light;
+  }
+  * { box-sizing: border-box; font-variant-ligatures: none; }
+  * { scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+  ::selection { background: var(--sel); }
+  button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .panel:focus-within { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); }
+  html, body { height: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 system-ui, "Segoe UI", sans-serif;
+         display: flex; flex-direction: column; min-height: 100%; }
+
+  header { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--line);
+           background: var(--panel); flex-wrap: wrap; }
+  .logo { font-weight: 700; letter-spacing: .3px; font-size: 16px; }
+  .logo b { color: var(--accent); }
+  .logo small { color: var(--muted); font-weight: 400; margin-left: 6px; }
+  .spacer { flex: 1; }
+  select, button, textarea { font: inherit; color: inherit; }
+  select { background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; }
+  button { background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 6px 14px; cursor: pointer;
+           transition: border-color .15s, background .15s, transform .05s; }
+  button:hover { border-color: var(--muted); }
+  button:active { transform: translateY(1px); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; box-shadow: var(--shadow); }
+  button.primary:hover { background: var(--accent-2); border-color: var(--accent-2); }
+  button.primary.busy { opacity: .7; pointer-events: none; }
+  button.icon { padding: 6px 10px; line-height: 1; font-size: 15px; }
+  button.mini { padding: 1px 8px; font-size: 11.5px; letter-spacing: 0; text-transform: none; font-weight: 500; color: var(--muted); }
+  button.mini:hover { color: var(--text); }
+  kbd { font: 11px var(--mono); color: rgba(255,255,255,.85); border: 1px solid rgba(255,255,255,.45); border-radius: 4px; padding: 0 4px; margin-left: 6px; }
+  .status { font-size: 13px; padding: 3px 12px; border-radius: 999px; background: var(--panel-2); color: var(--muted);
+            border: 1px solid var(--line); }
+  .status.ok { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 40%, var(--line)); }
+  .status.err { color: var(--err); border-color: color-mix(in srgb, var(--err) 45%, var(--line)); }
+  header { box-shadow: var(--shadow); }
+  .panel { box-shadow: var(--shadow); }
+
+  main { flex: 1; display: grid; gap: 10px; padding: 10px; min-height: 0;
+         grid-template-columns: 1fr 1fr; grid-template-rows: minmax(260px, 1.35fr) minmax(200px, 1fr); }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; display: flex;
+           flex-direction: column; min-height: 0; min-width: 0; overflow: hidden; }
+  .panel > h2 { margin: 0; padding: 7px 12px; font-size: 12px; font-weight: 600; letter-spacing: .6px;
+                text-transform: uppercase; color: var(--muted); border-bottom: 1px solid var(--line);
+                display: flex; align-items: center; gap: 10px; }
+  .panel > h2 .hint { text-transform: none; letter-spacing: 0; font-weight: 400; margin-left: auto; }
+  .bottom { grid-column: 1 / -1; display: grid; gap: 10px; grid-template-columns: 0.8fr 1.2fr 1.6fr; min-height: 0; }
+
+  /* editor */
+  .editor { flex: 1; display: flex; min-height: 0; font: 14px/1.6 var(--mono); }
+  .gutter { padding: 10px 0; text-align: right; color: var(--comment); background: var(--panel-2); user-select: none;
+            overflow: hidden; min-width: 44px; }
+  .gutter div { padding: 0 10px; }
+  .gutter .cur { color: var(--text); }
+  .gutter .err { color: #fff; background: var(--err); }
+  .codewrap { flex: 1; position: relative; min-width: 0; }
+  .codewrap pre.hl, .codewrap textarea.code { position: absolute; inset: 0; margin: 0; border: 0; padding: 10px 12px;
+                  font: inherit; line-height: inherit; white-space: pre; tab-size: 4; letter-spacing: 0; }
+  .codewrap pre.hl { overflow: hidden; pointer-events: none; color: var(--text); }
+  textarea.code { width: 100%; height: 100%; resize: none; outline: 0; background: transparent; overflow: auto;
+                  color: transparent; caret-color: var(--accent); }
+  .hl .k { color: var(--kw); font-weight: 600; }
+  .hl .s { color: var(--str); }
+  .hl .n { color: var(--num); }
+  .hl .c { color: var(--comment); font-style: italic; }
+  .hl .o { color: var(--op); }
+  .errbox { display: none; margin: 0; padding: 8px 12px; border-top: 1px solid var(--line); background: rgba(240,101,101,.08);
+            color: var(--err); font: 13px/1.45 var(--mono); white-space: pre-wrap; }
+  .errbox.show { display: block; }
+
+  /* assembly */
+  .asm { flex: 1; overflow: auto; padding: 8px 0; font: 13px/1.55 var(--mono); white-space: pre; }
+  .asm div { padding: 0 12px; cursor: default; }
+  .asm div.hot { background: var(--hot); box-shadow: inset 3px 0 var(--accent); }
+  .asm .c { color: var(--comment); }
+  .asm .c.src { color: var(--accent-2); }
+  .asm .l { color: var(--label); }
+  .asm .o { color: var(--op); }
+  .asm .r { color: var(--reg); }
+  .asm .n { color: var(--num); }
+  .asm .s { color: var(--str); }
+  .asm .d { color: var(--dir); }
+
+  /* input / output */
+  textarea.input { flex: 1; resize: none; border: 0; outline: 0; background: transparent; padding: 10px 12px; font: 14px/1.6 var(--mono); }
+  pre.out { flex: 1; margin: 0; overflow: auto; padding: 10px 12px; font: 14px/1.6 var(--mono); white-space: pre-wrap; }
+  pre.out .rt { color: var(--err); }
+  pre.out .dim { color: var(--muted); }
+
+  /* inspector */
+  .tabs { display: flex; gap: 2px; }
+  .tabs button { border: 0; background: none; padding: 0 8px; border-radius: 0; color: var(--muted);
+                 font: 600 12px system-ui; letter-spacing: .6px; text-transform: uppercase; }
+  .tabs button.on { color: var(--text); box-shadow: inset 0 -2px var(--accent); }
+  .view { flex: 1; overflow: auto; display: none; }
+  .view.on { display: block; }
+  table { width: 100%; border-collapse: collapse; font: 12.5px/1.5 var(--mono); }
+  th { position: sticky; top: 0; background: var(--panel-2); color: var(--muted); font-weight: 600; text-align: left; padding: 4px 10px; }
+  td { padding: 2px 10px; border-bottom: 1px solid var(--line); white-space: pre; }
+  tr.row:hover td { background: var(--hot); cursor: pointer; }
+  td.ln { color: var(--comment); width: 1%; }
+  td.eff { color: var(--ok); }
+  .empty { color: var(--muted); padding: 18px 14px; text-align: center; }
+  tr:nth-child(even) td { background: color-mix(in srgb, var(--panel-2) 45%, transparent); }
+  .stale { opacity: .45; transition: opacity .2s; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px; }
+  .chip { font: 12.5px var(--mono); background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; padding: 3px 8px; }
+  .chip b { color: var(--reg); font-weight: 500; }
+
+  @media (max-width: 900px) {
+    main { grid-template-columns: 1fr; grid-template-rows: auto; }
+    .bottom { grid-template-columns: 1fr; }
+    .panel { min-height: 240px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo"><b>minic</b> playground <small>Mini → MIPS</small></div>
+  <select id="examples" aria-label="Examples"><option value="">Examples…</option></select>
+  <span class="spacer"></span>
+  <span id="status" class="status">…</span>
+  <button id="theme" class="icon" title="Switch light / dark theme" aria-label="Switch theme">◐</button>
+  <button id="download" title="Save the assembly to open it in MARS">Download .asm</button>
+  <button id="run" class="primary">▶ Run<kbd>Ctrl+Enter</kbd></button>
+</header>
+
+<main>
+  <section class="panel">
+    <h2>Your program <span class="hint">Mini · the MIPS updates as you type</span></h2>
+    <div class="editor">
+      <div class="gutter" id="gutter"></div>
+      <div class="codewrap">
+        <pre class="hl" id="hl" aria-hidden="true"></pre>
+        <textarea id="source" class="code" spellcheck="false" autocomplete="off" aria-label="Mini program"></textarea>
+      </div>
+    </div>
+    <pre class="errbox" id="errbox"></pre>
+  </section>
+
+  <section class="panel">
+    <h2>MIPS assembly <span class="hint" id="asminfo" style="margin-left:auto"></span>
+      <button id="copy" class="mini" style="margin-left:0" title="Copy the assembly">Copy</button></h2>
+    <div class="asm" id="asm"></div>
+  </section>
+
+  <div class="bottom">
+    <section class="panel">
+      <h2>Input <span class="hint">one number per line, for <code>read</code></span></h2>
+      <textarea id="input" class="input" spellcheck="false" aria-label="Input"></textarea>
+    </section>
+
+    <section class="panel">
+      <h2>Output <span class="hint" id="steps"></span></h2>
+      <pre class="out" id="output"><span class="dim">Press ▶ Run to execute the program.</span></pre>
+    </section>
+
+    <section class="panel">
+      <h2>
+        <span class="tabs">
+          <button data-view="trace" class="on">Trace</button>
+          <button data-view="vars">Variables</button>
+          <button data-view="regs">Registers</button>
+        </span>
+        <span class="hint">click a row to see its line</span>
+      </h2>
+      <div class="view on" id="view-trace"><div class="empty">Every executed instruction will appear here.</div></div>
+      <div class="view" id="view-vars"><div class="empty">Variables and their final values.</div></div>
+      <div class="view" id="view-regs"><div class="empty">Registers that are not 0 at the end.</div></div>
+    </section>
+  </div>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const source = $('source'), gutter = $('gutter'), asmView = $('asm');
+const INPUTS = { factorial: '5', gcd: '48\n18' };
+let asmText = '', errorLine = 0, compileTimer = 0, examples = [];
+
+const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+async function post(url, data) {
+  const response = await fetch(url, { method: 'POST', body: new URLSearchParams(data) });
+  return response.json();
+}
+
+// ---- editor ----
+function caretLine() {
+  return source.value.slice(0, source.selectionStart).split('\n').length;
+}
+
+function renderGutter() {
+  const count = source.value.split('\n').length, cur = caretLine();
+  let html = '';
+  for (let i = 1; i <= count; i++) {
+    html += `<div class="${i === errorLine ? 'err' : i === cur ? 'cur' : ''}">${i}</div>`;
+  }
+  gutter.innerHTML = html;
+  gutter.scrollTop = source.scrollTop;
+}
+
+const KEYWORDS = new Set(['print', 'read', 'if', 'then', 'elif', 'else', 'end', 'while', 'do', 'and', 'or', 'not']);
+
+/** Colours the Mini source: an overlay <pre> sits under the transparent textarea. */
+function renderHighlight() {
+  const html = source.value.split('\n').map((line) => {
+    const [code, comment] = splitComment(line);
+    const body = code.replace(/("(?:[^"\\]|\\.)*"?)|(\b\d+\b)|([A-Za-z_]\w*)|([=!<>]=|[<>+\-*\/%=])|([^"\w=!<>+\-*\/%]+)/g,
+      (m, str, num, word, op, other) => {
+        if (str) return `<span class="s">${esc(str)}</span>`;
+        if (num) return `<span class="n">${num}</span>`;
+        if (word) return KEYWORDS.has(word) ? `<span class="k">${word}</span>` : esc(word);
+        if (op) return `<span class="o">${esc(op)}</span>`;
+        return esc(other || m);
+      });
+    return body + (comment ? `<span class="c">${esc(comment)}</span>` : '');
+  }).join('\n');
+  $('hl').innerHTML = html + '\n';
+  syncScroll();
+}
+
+function syncScroll() {
+  gutter.scrollTop = source.scrollTop;
+  $('hl').scrollTop = source.scrollTop;
+  $('hl').scrollLeft = source.scrollLeft;
+}
+
+function caretMoved() {
+  renderGutter();
+  highlightSource(caretLine(), false);
+}
+
+source.addEventListener('input', () => {
+  try { localStorage.setItem('minic.source', source.value); } catch (e) { /* private window */ }
+  renderHighlight();
+  caretMoved();
+  clearTimeout(compileTimer);
+  compileTimer = setTimeout(compile, 250);
+  setStale(true);
+});
+source.addEventListener('scroll', syncScroll);
+['click', 'keyup'].forEach((ev) => source.addEventListener(ev, caretMoved));
+source.addEventListener('keydown', (e) => {
+  if (e.key === 'Tab') {               // indent instead of leaving the editor
+    e.preventDefault();
+    const s = source.selectionStart;
+    source.setRangeText('    ', s, source.selectionEnd, 'end');
+    source.dispatchEvent(new Event('input'));
+  }
+});
+document.addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); run(); }
+});
+
+// ---- compile: live ----
+async function compile() {
+  const result = await post('/api/compile', { source: source.value });
+  if (result.ok) {
+    showError(null);
+    renderAsm(result.asm);
+  } else {
+    showError(result.error);
+  }
+}
+
+function showError(error) {
+  const box = $('errbox'), status = $('status');
+  if (error) {
+    errorLine = error.line || 0;
+    box.textContent = error.formatted || error.message;
+    box.classList.add('show');
+    status.textContent = '✗ error on line ' + error.line;
+    status.className = 'status err';
+    asmView.style.opacity = .45;          // the last good assembly stays, dimmed
+    highlightSource(0, false);
+  } else {
+    errorLine = 0;
+    box.classList.remove('show');
+    status.textContent = '✓ compiled';
+    status.className = 'status ok';
+    asmView.style.opacity = 1;
+  }
+  renderGutter();
+}
+
+/** Splits "code # comment", ignoring # inside "text". */
+function splitComment(line) {
+  let inString = false;
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i];
+    if (c === '\\' && inString) i++;
+    else if (c === '"') inString = !inString;
+    else if (c === '#' && !inString) return [line.slice(0, i), line.slice(i)];
+  }
+  return [line, ''];
+}
+
+function highlightCode(code) {
+  let opSeen = false;
+  return code.replace(/("(?:[^"\\]|\\.)*")|(\$\w+)|(^\s*[A-Za-z_][\w]*:)|(\.\w+)|(-?\b(?:0x[0-9a-fA-F]+|\d+)\b)|([A-Za-z_]\w*)|([^"$.\w]+)/g,
+    (m, str, reg, label, dir, num, word, other) => {
+      if (str) return `<span class="s">${esc(str)}</span>`;
+      if (reg) return `<span class="r">${esc(reg)}</span>`;
+      if (label) return `<span class="l">${esc(label)}</span>`;
+      if (dir) return `<span class="d">${esc(dir)}</span>`;
+      if (num) return `<span class="n">${esc(num)}</span>`;
+      if (word) {
+        if (!opSeen) { opSeen = true; return `<span class="o">${esc(word)}</span>`; }
+        return `<span class="l">${esc(word)}</span>`;   // a label used as an operand
+      }
+      return esc(other || m);
+    });
+}
+
+function renderAsm(asm) {
+  asmText = asm;
+  let src = 0, html = '', instructions = 0;
+  for (const line of asm.split(/\r?\n/)) {
+    const [code, comment] = splitComment(line);
+    if (!code.trim() && comment) {
+      const m = comment.match(/^#\s*line (\d+):/);
+      src = m ? Number(m[1]) : 0;
+    }
+    const text = code.trim();
+    if (text && !text.startsWith('.') && !/^[A-Za-z_]\w*:\s*$/.test(text)) instructions++;
+    const commentClass = /^#\s*line \d+:/.test(comment) ? 'c src' : 'c';
+    html += `<div data-src="${src}">${highlightCode(code)}${comment ? `<span class="${commentClass}">${esc(comment)}</span>` : ''}</div>`;
+  }
+  asmView.innerHTML = html;
+  $('asminfo').textContent = instructions + ' instructions';
+  highlightSource(caretLine(), false);
+}
+
+/** Lights up the MIPS that belongs to Mini line n. */
+function highlightSource(n, scrollEditor) {
+  let first = null;
+  for (const div of asmView.children) {
+    const hot = Number(div.dataset.src) === n && n > 0;
+    div.classList.toggle('hot', hot);
+    if (hot && !first) first = div;
+  }
+  if (first) {
+    const top = first.offsetTop - asmView.offsetTop;
+    if (top < asmView.scrollTop || top > asmView.scrollTop + asmView.clientHeight - 40) {
+      asmView.scrollTop = top - 40;
+    }
+  }
+  if (scrollEditor && n > 0) {
+    const lines = source.value.split('\n');
+    const start = lines.slice(0, n - 1).join('\n').length + (n > 1 ? 1 : 0);
+    source.focus();
+    source.setSelectionRange(start, start + lines[n - 1].length);
+    renderGutter();
+  }
+}
+
+asmView.addEventListener('click', (e) => {
+  const div = e.target.closest('div[data-src]');
+  if (div && Number(div.dataset.src) > 0) highlightSource(Number(div.dataset.src), true);
+});
+
+/** Results of an older version of the program: dimmed until the next run. */
+function setStale(stale) {
+  $('output').classList.toggle('stale', stale);
+  document.querySelectorAll('.view').forEach((v) => v.classList.toggle('stale', stale));
+}
+
+// ---- run ----
+async function run() {
+  const out = $('output'), button = $('run');
+  out.innerHTML = '<span class="dim">Running…</span>';
+  setStale(false);
+  button.classList.add('busy');
+  let result;
+  try {
+    result = await post('/api/run', { source: source.value, input: $('input').value });
+  } catch (e) {
+    out.innerHTML = '<span class="rt">Could not reach the server. Is <code>minic web</code> still running?</span>';
+    return;
+  } finally {
+    button.classList.remove('busy');
+  }
+  if (result.error && result.error.kind === 'compile') {
+    showError(result.error);
+    out.innerHTML = '<span class="rt">The program has an error; see under the editor.</span>';
+    return;
+  }
+  showError(null);
+  renderAsm(result.asm);
+  let html = esc(result.output);
+  if (result.error) {
+    const where = result.error.line ? ' on line ' + result.error.line : '';
+    html += `${html && !html.endsWith('\n') ? '\n' : ''}<span class="rt">Runtime error${where}: ${esc(result.error.message)}</span>`;
+    if (result.error.line) { errorLine = result.error.line; renderGutter(); }
+  }
+  out.innerHTML = html || '<span class="dim">(no output)</span>';
+  $('steps').textContent = result.steps + ' instructions executed';
+  renderTrace(result.trace, result.traceHidden);
+  renderTable('view-vars', result.variables, 'Variable', 'No variables.');
+  renderRegisters(result.registers);
+}
+
+function renderTrace(rows, hidden) {
+  const view = $('view-trace');
+  if (!rows.length) { view.innerHTML = '<div class="empty">Nothing ran.</div>'; return; }
+  let html = '<table><tr><th>Line</th><th>Instruction</th><th>Effect</th></tr>';
+  for (const r of rows) {
+    html += `<tr class="row" data-src="${r.line}"><td class="ln">${r.line || ''}</td><td>${esc(r.instruction)}</td><td class="eff">${esc(r.effect)}</td></tr>`;
+  }
+  if (hidden) html += `<tr><td></td><td colspan="2" class="empty">… and ${hidden} more</td></tr>`;
+  view.innerHTML = html + '</table>';
+}
+
+$('view-trace').addEventListener('click', (e) => {
+  const row = e.target.closest('tr[data-src]');
+  if (row && Number(row.dataset.src) > 0) highlightSource(Number(row.dataset.src), true);
+});
+
+function renderTable(id, values, title, empty) {
+  const names = Object.keys(values);
+  if (!names.length) { $(id).innerHTML = `<div class="empty">${empty}</div>`; return; }
+  let html = `<table><tr><th>${title}</th><th>Value</th><th>In memory</th></tr>`;
+  for (const n of names) {
+    html += `<tr><td>${esc(n)}</td><td>${values[n]}</td><td class="ln">v_${esc(n)}</td></tr>`;
+  }
+  $(id).innerHTML = html + '</table>';
+}
+
+function renderRegisters(regs) {
+  const names = Object.keys(regs);
+  const hex = (v) => '0x' + (v >>> 0).toString(16).padStart(8, '0');
+  $('view-regs').innerHTML = '<div class="chips">' + names.map((n) =>
+    `<span class="chip"><b>${n}</b> ${Math.abs(regs[n]) >= 0x10000000 ? hex(regs[n]) : regs[n]}</span>`).join('') + '</div>';
+}
+
+document.querySelectorAll('.tabs button').forEach((b) => b.addEventListener('click', () => {
+  document.querySelectorAll('.tabs button').forEach((x) => x.classList.toggle('on', x === b));
+  document.querySelectorAll('.view').forEach((v) => v.classList.toggle('on', v.id === 'view-' + b.dataset.view));
+}));
+
+// ---- toolbar ----
+$('run').addEventListener('click', run);
+
+function applyTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  try { localStorage.setItem('minic.theme', theme); } catch (e) { /* private window */ }
+}
+$('theme').addEventListener('click', () => {
+  applyTheme(document.documentElement.dataset.theme === 'light' ? 'dark' : 'light');
+});
+
+$('copy').addEventListener('click', async () => {
+  if (!asmText) return;
+  try { await navigator.clipboard.writeText(asmText); } catch (e) { return; }
+  $('copy').textContent = 'Copied ✓';
+  setTimeout(() => { $('copy').textContent = 'Copy'; }, 1200);
+});
+
+$('download').addEventListener('click', () => {
+  if (!asmText) return;
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([asmText], { type: 'text/plain' }));
+  a.download = ($('examples').value || 'program') + '.asm';
+  a.click();
+  URL.revokeObjectURL(a.href);
+});
+
+$('examples').addEventListener('change', (e) => {
+  const ex = examples.find((x) => x.name === e.target.value);
+  if (!ex) return;
+  source.value = ex.source;
+  $('input').value = INPUTS[ex.name] || '';
+  source.dispatchEvent(new Event('input'));
+});
+
+async function init() {
+  examples = await (await fetch('/api/examples')).json();
+  for (const ex of examples) {
+    const option = document.createElement('option');
+    option.value = ex.name;
+    option.textContent = ex.name;
+    $('examples').appendChild(option);
+  }
+  let saved = null;
+  try { saved = localStorage.getItem('minic.source'); } catch (e) { /* private window */ }
+  source.value = saved || (examples.find((x) => x.name === 'sum') || { source: 'print "Hello, MIPS!"\n' }).source;
+  renderHighlight();
+  renderGutter();
+  compile();
+}
+try {
+  const theme = localStorage.getItem('minic.theme')
+    || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+  document.documentElement.dataset.theme = theme;
+} catch (e) { /* keep the dark default */ }
+init();
+</script>
+</body>
+</html>

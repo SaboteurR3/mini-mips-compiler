@@ -1,0 +1,3 @@
+#!/bin/sh
+# Runs minic: ./minic run examples/sum.mini   (build it first: ./mvnw package)
+exec java -jar "$(dirname "$0")/target/minic.jar" "$@"

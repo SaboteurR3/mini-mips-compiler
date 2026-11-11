@@ -1,0 +1,16 @@
+# Prints every prime number below 50.
+n = 2
+while n < 50 do
+    isPrime = 1
+    d = 2
+    while d * d <= n and isPrime do
+        if n % d == 0 then
+            isPrime = 0
+        end
+        d = d + 1
+    end
+    if isPrime then
+        print n
+    end
+    n = n + 1
+end

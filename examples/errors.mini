@@ -1,0 +1,4 @@
+# This program has a mistake on purpose, to show the error messages.
+x = 5
+y = z + 1
+print y

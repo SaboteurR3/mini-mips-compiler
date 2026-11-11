@@ -1,0 +1,6 @@
+target/
+.idea/
+*.iml
+out/
+# generated next to the examples by "minic build"
+examples/*.asm

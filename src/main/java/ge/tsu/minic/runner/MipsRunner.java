@@ -595,11 +595,15 @@ public final class MipsRunner {
         return result;
     }
 
-    /** Registers that are not 0, by name ($t0, $v0, ...). */
+    /**
+     * Registers that are not 0, by name ($t0, $v0, ...). $sp and $gp are left out while they still
+     * hold the values the runner gave them at the start, because the program did not set them.
+     */
     public Map<String, Integer> nonZeroRegisters() {
         Map<String, Integer> result = new java.util.LinkedHashMap<>();
         for (int r = 1; r < 32; r++) {
-            if (registers[r] != 0) {
+            boolean untouched = (r == 29 && registers[r] == STACK_TOP) || (r == 28 && registers[r] == GLOBAL_POINTER);
+            if (registers[r] != 0 && !untouched) {
                 result.put("$" + REGISTER_NAMES[r], registers[r]);
             }
         }

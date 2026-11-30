@@ -344,7 +344,8 @@ function renderAsm(asm) {
       src = m ? Number(m[1]) : 0;
     }
     const text = code.trim();
-    if (text && !text.startsWith('.') && !/^[A-Za-z_]\w*:\s*$/.test(text)) instructions++;
+    // not an instruction: a directive (.data), a label alone (main:), or a data line (v_x: .word 0)
+    if (text && !/^([A-Za-z_]\w*:\s*)?(\..*)?$/.test(text)) instructions++;
     const commentClass = /^#\s*line \d+:/.test(comment) ? 'c src' : 'c';
     html += `<div data-src="${src}">${highlightCode(code)}${comment ? `<span class="${commentClass}">${esc(comment)}</span>` : ''}</div>`;
   }
